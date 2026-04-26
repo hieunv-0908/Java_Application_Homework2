@@ -1,0 +1,225 @@
+<!DOCTYPE html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Quản lý Ghi chú Cá nhân</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <style>
+        .todo-completed {
+            text-decoration: line-through;
+            opacity: 0.7;
+        }
+        .priority-high {
+            border-left: 4px solid #dc3545;
+        }
+        .priority-medium {
+            border-left: 4px solid #ffc107;
+        }
+        .priority-low {
+            border-left: 4px solid #28a745;
+        }
+        .priority-urgent {
+            border-left: 4px solid #6f42c1;
+        }
+    </style>
+</head>
+<body>
+    <div class="container mt-4">
+        <h1 class="mb-4 text-center">
+            <i class="fas fa-tasks"></i> Quản lý Ghi chú Cá nhân
+        </h1>
+
+        <!-- Alert Messages -->
+        <div th:if="${message}" class="alert alert-success alert-dismissible fade show" role="alert">
+            <span th:text="${message}"></span>
+            <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+        </div>
+        
+        <div th:if="${error}" class="alert alert-danger alert-dismissible fade show" role="alert">
+            <span th:text="${error}"></span>
+            <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+        </div>
+
+        <!-- Todo Form -->
+        <div class="card mb-4">
+            <div class="card-header">
+                <h5 th:text="${isEdit != null and isEdit ? 'Cập nhật công việc' : 'Thêm công việc mới'}" class="mb-0"></h5>
+            </div>
+            <div class="card-body">
+                <form th:action="${isEdit != null and isEdit ? '/update' : '/todos'}" 
+                      th:object="${todo}" 
+                      method="post" 
+                      class="row g-3"
+                      onsubmit="return preventDuplicateSubmission(this)">
+                    
+                    <input type="hidden" name="formToken" th:value="${T(java.util.UUID).randomUUID().toString()}">
+                    <input type="hidden" th:field="*{id}" th:if="${isEdit != null and isEdit}">
+                    
+                    <div class="col-md-6">
+                        <label for="content" class="form-label">Nội dung công việc *</label>
+                        <input type="text" 
+                               class="form-control" 
+                               id="content" 
+                               th:field="*{content}"
+                               placeholder="Nhập nội dung công việc">
+                        <div class="text-danger" th:if="${#fields.hasErrors('content')}" th:errors="*{content}">Lỗi nội dung</div>
+                    </div>
+                    
+                    <div class="col-md-3">
+                        <label for="dueDate" class="form-label">Ngày hết hạn</label>
+                        <input type="date" 
+                               class="form-control" 
+                               id="dueDate" 
+                               th:field="*{dueDate}">
+                        <div class="text-danger" th:if="${#fields.hasErrors('dueDate')}" th:errors="*{dueDate}">Lỗi ngày hết hạn</div>
+                    </div>
+                    
+                    <div class="col-md-3">
+                        <label for="priority" class="form-label">Mức độ ưu tiên</label>
+                        <select class="form-select" id="priority" th:field="*{priority}">
+                            <option th:each="priority : ${priorities}" 
+                                    th:value="${priority}" 
+                                    th:text="${priority.displayName}">
+                                Chọn mức độ ưu tiên
+                            </option>
+                        </select>
+                    </div>
+                    
+                    <div class="col-md-6">
+                        <label for="status" class="form-label">Trạng thái</label>
+                        <select class="form-select" id="status" th:field="*{status}">
+                            <option th:each="status : ${statuses}" 
+                                    th:value="${status}" 
+                                    th:text="${status.displayName}">
+                                Chọn trạng thái
+                            </option>
+                        </select>
+                    </div>
+                    
+                    <div class="col-md-6 d-flex align-items-end">
+                        <button type="submit" class="btn btn-primary me-2">
+                            <i class="fas fa-save"></i> 
+                            <span th:text="${isEdit != null and isEdit ? 'Cập nhật' : 'Thêm mới'}">Thêm mới</span>
+                        </button>
+                        <a href="/todos" class="btn btn-secondary" th:if="${isEdit != null and isEdit}">
+                            <i class="fas fa-times"></i> Hủy
+                        </a>
+                    </div>
+                </form>
+            </div>
+        </div>
+
+        <!-- Todo List -->
+        <div class="card">
+            <div class="card-header">
+                <h5 class="mb-0">Danh sách công việc</h5>
+            </div>
+            <div class="card-body">
+                <div th:if="${#lists.isEmpty(todos)}" class="text-center text-muted py-4">
+                    <i class="fas fa-inbox fa-3x mb-3"></i>
+                    <p>Chưa có công việc nào. Hãy thêm công việc mới!</p>
+                </div>
+                
+                <div th:if="${!#lists.isEmpty(todos)}">
+                    <div class="table-responsive">
+                        <table class="table table-hover">
+                            <thead class="table-light">
+                                <tr>
+                                    <th>STT</th>
+                                    <th>Nội dung</th>
+                                    <th>Ngày hết hạn</th>
+                                    <th>Trạng thái</th>
+                                    <th>Ưu tiên</th>
+                                    <th class="text-center">Thao tác</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <tr th:each="todo, iterStat : ${todos}" 
+                                    th:class="'priority-' + ${todo.priority.name().toLowerCase()}"
+                                    th:classappend="${todo.status.name() == 'COMPLETED'} ? 'todo-completed' : ''">
+                                    
+                                    <td th:text="${iterStat.count}">1</td>
+                                    <td th:text="${todo.content}">Nội dung công việc</td>
+                                    <td>
+                                        <span th:if="${todo.dueDate}" 
+                                              th:text="${#temporals.format(todo.dueDate, 'dd/MM/yyyy')}"></span>
+                                        <span th:unless="${todo.dueDate}" class="text-muted">Không có</span>
+                                    </td>
+                                    <td>
+                                        <span class="badge" 
+                                              th:class="'badge bg-' + (${todo.status.name() == 'COMPLETED'} ? 'success' : (${todo.status.name() == 'IN_PROGRESS'} ? 'warning' : 'secondary'))"
+                                              th:text="${todo.status.displayName}">
+                                            Trạng thái
+                                        </span>
+                                    </td>
+                                    <td>
+                                        <span class="badge" 
+                                              th:class="'badge bg-' + (${todo.priority.name() == 'URGENT'} ? 'danger' : (${todo.priority.name() == 'HIGH'} ? 'danger' : (${todo.priority.name() == 'MEDIUM'} ? 'warning' : 'info')))"
+                                              th:text="${todo.priority.displayName}">
+                                            Ưu tiên
+                                        </span>
+                                    </td>
+                                    <td class="text-center">
+                                        <a th:href="@{/edit/{id}(id=${todo.id})}" 
+                                           class="btn btn-sm btn-outline-primary me-1"
+                                           title="Sửa">
+                                            <i class="fas fa-edit"></i> Sửa
+                                        </a>
+                                        <a th:href="@{/delete/{id}(id=${todo.id})}" 
+                                           class="btn btn-sm btn-outline-danger"
+                                           onclick="return confirm('Bạn có chắc chắn muốn xóa công việc này?')"
+                                           title="Xóa">
+                                            <i class="fas fa-trash"></i> Xóa
+                                        </a>
+                                    </td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+    <script src="https://kit.fontawesome.com/your-kit-code.js" crossorigin="anonymous"></script>
+    
+    <script>
+        // Store submitted form tokens to prevent duplicates
+        const submittedTokens = new Set();
+        
+        function preventDuplicateSubmission(form) {
+            const token = form.querySelector('input[name="formToken"]');
+            if (token && submittedTokens.has(token.value)) {
+                console.log('Duplicate form submission prevented');
+                return false;
+            }
+            
+            if (token) {
+                submittedTokens.add(token.value);
+            }
+            
+            // Disable submit button and show loading
+            const submitBtn = form.querySelector('button[type="submit"]');
+            if (submitBtn) {
+                submitBtn.disabled = true;
+                submitBtn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Đang xử lý...';
+            }
+            
+            return true;
+        }
+        
+        // Prevent double-click on submit buttons
+        document.addEventListener('DOMContentLoaded', function() {
+            const submitButtons = document.querySelectorAll('button[type="submit"]');
+            submitButtons.forEach(button => {
+                button.addEventListener('dblclick', function(e) {
+                    e.preventDefault();
+                    return false;
+                });
+            });
+        });
+    </script>
+</body>
+</html>
